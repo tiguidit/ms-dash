@@ -1,0 +1,56 @@
+# Fabrique l'appli Android C70 Compagnon et la publie dans la version « derniere ».
+# Les sources sont dans le dossier compagnon/, ou dans compagnon.zip (envoi depuis un téléphone).
+name: Fabriquer l'APK C70 Compagnon
+
+on:
+  push:
+    paths:
+      - 'compagnon.zip'
+      - 'compagnon/**'
+      - '.github/workflows/compagnon-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sources
+        run: |
+          if [ ! -d compagnon/android ] && [ -f compagnon.zip ]; then unzip -q compagnon.zip; fi
+          test -d compagnon/android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Compiler
+        working-directory: compagnon/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Renommer
+        run: cp compagnon/android/app/build/outputs/apk/release/app-release.apk C70-Compagnon.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: C70-Compagnon-apk
+          path: C70-Compagnon.apk
+
+      - name: Publier la dernière version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete derniere --yes --cleanup-tag || true
+          gh release create derniere C70-Compagnon.apk \
+            --title "C70 Compagnon — dernière version" \
+            --notes "Sur le téléphone : touche C70-Compagnon.apk, puis ouvre le fichier pour l'installer." \
+            --target "$GITHUB_SHA"
